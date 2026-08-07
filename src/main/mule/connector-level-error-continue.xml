@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:db="http://www.mulesoft.org/schema/mule/db"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="19e5908c-5a55-499d-92eb-93979ed84733" >
+		<http:listener-connection host="localhost" port="8081" />
+	</http:listener-config>
+	<db:config name="Database_Config" doc:name="Database Config" doc:id="a6e7445e-703a-4a2a-9e64-35b6ce98c80d" >
+		<db:my-sql-connection host="iltdb.learn.mulesoft.com" port="3306" user="mule" password="mule" database="training" />
+	</db:config>
+	<http:request-config name="HTTP_Request_config" doc:name="HTTP Request config" doc:id="ccd28998-8603-42a1-8167-95361c9f693f" >
+		<http:request-connection host="training4-american-ws.cloudhub.io" port="80" />
+	</http:request-config>
+	<flow name="connector-level-error-continueFlow" doc:id="1cffd342-7e87-4521-abcd-785bcaa8f230" >
+		<http:listener doc:name="Listener" doc:id="0176fb4b-1309-4643-801b-9042ca34d157" config-ref="HTTP_Listener_config" path="/connector/continue"/>
+		<logger level="INFO" doc:name="start-project" doc:id="f7216d2f-9239-4692-8ba0-02c9091b68e4" />
+		<try doc:name="Try" doc:id="889e8da1-1652-4669-a408-38ae21607267" >
+			<http:request doc:name="Request" doc:id="0e1aa723-6112-41d4-b034-0ffe753f4e1f" config-ref="HTTP_Request_config" path="/api/flight"/>
+			<error-handler >
+				<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="ad7620b2-be0c-4345-921b-b7cd048ea717" >
+					<ee:transform doc:name="Transform Message" doc:id="f425ba7b-776b-494d-a0ce-035fcca4edfc">
+						<ee:message>
+							<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+	"message":"connector level error continue"
+}]]></ee:set-payload>
+						</ee:message>
+					</ee:transform>
+				</on-error-continue>
+			</error-handler>
+		</try>
+		<try doc:name="Try" doc:id="47e6f5e0-8d75-477d-ab02-e8dbb134d016" >
+			<db:select doc:name="Select" doc:id="a86044eb-ffa0-4715-86d5-cf93c651955d" config-ref="Database_Config">
+				<db:sql ><![CDATA[select * from accounts]]></db:sql>
+			</db:select>
+			<error-handler >
+				<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="b4002c8a-aaa6-40bf-b30b-e877e6e3ede8" >
+					<ee:transform doc:name="Transform Message" doc:id="6537a418-d03c-4bd2-bba4-85233dd1a146" >
+						<ee:message >
+							<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	"message": "Table not found"
+}]]></ee:set-payload>
+						</ee:message>
+					</ee:transform>
+				</on-error-continue>
+			</error-handler>
+		</try>
+		<logger level="INFO" doc:name="end-project" doc:id="06822556-7337-408f-bb47-e72553a77e08" />
+	</flow>
+</mule>
